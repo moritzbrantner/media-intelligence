@@ -1464,6 +1464,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "moenarch-audio-analysis-io"
+version = "0.1.1"
+source = "git+https://github.com/moritzbrantner/audio-analysis?rev=285dc30ec5384c8a6468ceae587a2c39a827896f#285dc30ec5384c8a6468ceae587a2c39a827896f"
+dependencies = [
+ "hound",
+ "moenarch-audio-analysis-core",
+ "moenarch-audio-contracts",
+ "moenarch-runtime-core",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "moenarch-audio-analysis-recognition"
 version = "0.1.0"
 source = "git+https://github.com/moritzbrantner/audio-analysis?rev=285dc30ec5384c8a6468ceae587a2c39a827896f#285dc30ec5384c8a6468ceae587a2c39a827896f"
@@ -1485,6 +1498,7 @@ dependencies = [
  "moenarch-audio-analysis-core",
  "moenarch-audio-analysis-recognition",
  "moenarch-audio-contracts",
+ "moenarch-model-runtime",
  "moenarch-runtime-core",
  "serde",
  "serde_json",
@@ -1502,8 +1516,10 @@ dependencies = [
  "flate2",
  "half",
  "hound",
+ "moenarch-audio-analysis-io",
  "moenarch-audio-analysis-speakers",
  "moenarch-media-core",
+ "moenarch-model-runtime",
  "moenarch-runtime-core",
  "rayon",
  "rustfft",
