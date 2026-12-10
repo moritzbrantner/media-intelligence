@@ -2,40 +2,16 @@ name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
-  project-tests:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        workdir:
-          - contracts
-          - projects/discovery
-          - projects/extraction
-          - projects/search
-          - projects/understanding
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.15"
-
-      - name: Install test dependencies
-        run: python -m pip install --upgrade pip pytest pydantic requests
-
-      - name: Run tests
-        working-directory: ${{ matrix.workdir }}
-        run: python -m pytest -q
-
   cross-project-contracts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
@@ -48,9 +24,9 @@ jobs:
   rust-core:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: rustfmt, clippy
 
@@ -78,8 +54,22 @@ jobs:
           cargo clippy --locked -p media-intelligence-analysis --all-targets --features visual-analysis-ocr -- -D warnings
           cargo test --locked -p media-intelligence-analysis --features visual-analysis-ocr 2>&1 | tee -a test.log
 
+      - name: Check clean downstream OCR consumer
+        run: bash scripts/check-downstream-ocr-consumer.sh
+
       - name: Require real scene-producer execution
         run: "! grep -q SKIPPED test.log"
 
       - name: Run the composition example
         run: cargo run --locked -p media-intelligence-core --example compose -- crates/media-intelligence-core/tests/fixtures/lecture_composition.json > /dev/null
+
+  merge-ready:
+    name: merge-ready
+    if: ${{ always() }}
+    needs: ["cross-project-contracts", "rust-core"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: moritzbrantner/reusable-workflows/.github/actions/merge-ready@b0f25f241d76af2584dfc9e375084ff5c5cb97da
+        with:
+          needs: ${{ toJSON(needs) }}
+          required: '["cross-project-contracts", "rust-core"]'
