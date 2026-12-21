@@ -1,0 +1,47 @@
+{
+  "query": { "limit": 10 },
+  "lists": [
+    {
+      "id": "corpus-fts",
+      "scale": { "backend": "nlp-stack/fts", "scale": "ts_rank_cd", "order": "higher_is_better" },
+      "hits": [
+        {
+          "id": "obs-31",
+          "source": { "corpus": "lectures", "sourceId": "lecture-7" },
+          "modality": "visible_text",
+          "locator": { "kind": "media", "startSeconds": 12.0, "endSeconds": 12.0, "region": { "x": 64, "y": 40, "width": 900, "height": 120 } },
+          "score": 0.6,
+          "occurrence": "ocr-run-1/t-title",
+          "text": "Reproduction number R0",
+          "language": "en",
+          "translation": { "status": "original" },
+          "provenance": { "evidenceId": "sha256:6f1c", "producer": "visual-analysis", "model": "paddleocr", "runId": "ocr-run-1" }
+        },
+        {
+          "id": "obs-32",
+          "source": { "corpus": "lectures", "sourceId": "lecture-7" },
+          "modality": "visible_text",
+          "locator": { "kind": "media", "startSeconds": 14.0, "endSeconds": 14.0, "region": { "x": 64, "y": 40, "width": 900, "height": 120 } },
+          "score": 0.55,
+          "occurrence": "ocr-run-1/t-title",
+          "text": "Reproduction number R0"
+        },
+        {
+          "id": "seg-12",
+          "source": { "corpus": "lectures", "sourceId": "lecture-7" },
+          "modality": "speech",
+          "locator": { "kind": "media", "startSeconds": 95.5, "endSeconds": 101.0 },
+          "score": 0.45,
+          "text": "so the reproduction number tells us how many people one case infects",
+          "language": "en",
+          "facets": { "speaker": "lecturer" }
+        }
+      ]
+    }
+  ],
+  "coverage": [
+    { "source": { "corpus": "lectures", "sourceId": "lecture-7" }, "modality": "speech", "status": "searched" },
+    { "source": { "corpus": "lectures", "sourceId": "lecture-7" }, "modality": "visible_text", "status": "searched" },
+    { "source": { "corpus": "lectures", "sourceId": "podcast-2" }, "modality": "visible_text", "status": "unprocessed" }
+  ]
+}
