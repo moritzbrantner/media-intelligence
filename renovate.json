@@ -4,10 +4,23 @@
     "github>moritzbrantner/coding-agent-conventions"
   ],
   "platformAutomerge": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Renovate's cargo manager does not read [patch.crates-io]. Track the Foundation patch revisions here so they move with the workspace's own Foundation pins instead of staying on the old revision.",
+      "managerFilePatterns": ["/^Cargo\\.toml$/"],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "\\[patch\\.crates-io\\][^\\[]*",
+        "(?<depName>[a-z0-9_-]+) = \\{ git = \"(?<packageName>https://github\\.com/[^\"]+)\", rev = \"(?<currentDigest>[0-9a-f]{40})\" \\}"
+      ],
+      "datasourceTemplate": "git-refs"
+    }
+  ],
   "packageRules": [
     {
-      "description": "Git-pinned capability crates must move together: one crate of visual-analysis, audio-analysis or moenarch-foundation at a newer revision than its siblings duplicates shared types and breaks the build.",
-      "matchManagers": ["cargo"],
+      "description": "Git-pinned capability crates must move together: one crate of visual-analysis, audio-analysis or moenarch-foundation at a newer revision than its siblings duplicates shared types and breaks the build. The [patch.crates-io] Foundation revisions (custom.regex) belong to the same group.",
+      "matchManagers": ["cargo", "custom.regex"],
       "matchUpdateTypes": ["digest"],
       "groupName": "git-pinned capability revisions"
     }
