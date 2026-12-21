@@ -31,10 +31,15 @@
 //! revision with the same producer identities therefore reuses every id, and changing
 //! one modality's producer identity changes only that modality's ids and the relations
 //! that touch them.
+//!
+//! [`retrieval::fuse`] fuses ranked candidate lists from caller-owned indexes (speech,
+//! visible text, document pages, visual similarity) into one source-grounded result list
+//! without comparing raw scores across scales (#26).
 
 pub mod compat;
 mod composition;
 pub mod exact_timing;
+pub mod retrieval;
 
 use std::fmt::{Display, Formatter};
 
