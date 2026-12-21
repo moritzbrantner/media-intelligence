@@ -500,19 +500,18 @@ fn overlaps(a: &EvidenceItem, b: &EvidenceItem) -> bool {
 }
 
 /// An interval index over caller-owned evidence. Each node records the latest
-/// endpoint in its subtree; disjoint histories are pruned without visiting
+/// included v1 time in its subtree; disjoint histories are pruned without visiting
 /// every older interval. Point/half-open semantics stay in `overlaps`.
 struct RelationIntervalIndex<'a> {
     items: Vec<&'a EvidenceItem>,
-    max_end: Vec<f64>,
+    last_included: Vec<f64>,
 }
 
 impl<'a> RelationIntervalIndex<'a> {
-    fn new(items: &[&'a EvidenceItem]) -> Self {
-        let mut items = items.to_vec();
-        items.sort_by(|a, b| timeline_order(a, b));
+    fn from_timeline(items: Vec<&'a EvidenceItem>) -> Self {
+        debug_assert!(items.is_sorted_by(|a, b| a.start_seconds <= b.start_seconds));
         let mut index = Self {
-            max_end: vec![f64::NEG_INFINITY; items.len().saturating_mul(4).max(1)],
+            last_included: vec![f64::NEG_INFINITY; items.len().saturating_mul(4).max(1)],
             items,
         };
         if !index.items.is_empty() {
@@ -523,15 +522,23 @@ impl<'a> RelationIntervalIndex<'a> {
 
     fn build(&mut self, node: usize, first: usize, last: usize) -> f64 {
         if last - first == 1 {
-            let end = self.items[first].end_seconds;
-            self.max_end[node] = end;
-            return end;
+            let item = self.items[first];
+            // All validated v1 times are finite f64s. For a half-open range
+            // the predecessor is the last representable time in the range.
+            // A point includes its own timestamp, even at a shared cut.
+            let last_time = if item.start_seconds == item.end_seconds {
+                item.end_seconds
+            } else {
+                item.end_seconds.next_down()
+            };
+            self.last_included[node] = last_time;
+            return last_time;
         }
         let mid = first + (last - first) / 2;
         let left = self.build(node * 2, first, mid);
         let right = self.build(node * 2 + 1, mid, last);
-        self.max_end[node] = left.max(right);
-        self.max_end[node]
+        self.last_included[node] = left.max(right);
+        self.last_included[node]
     }
 
     fn for_overlaps(
@@ -554,13 +561,17 @@ impl<'a> RelationIntervalIndex<'a> {
         work: &mut RelationWork,
         visit: &mut impl FnMut(&EvidenceItem),
     ) {
+        #[cfg(test)]
+        {
+            work.nodes_visited += 1;
+        }
         let is_point = subject.start_seconds == subject.end_seconds;
         let starts_too_late = if is_point {
             self.items[first].start_seconds > subject.end_seconds
         } else {
             self.items[first].start_seconds >= subject.end_seconds
         };
-        if starts_too_late || self.max_end[node] < subject.start_seconds {
+        if starts_too_late || self.last_included[node] < subject.start_seconds {
             return;
         }
         if last - first == 1 {
@@ -579,6 +590,8 @@ impl<'a> RelationIntervalIndex<'a> {
 
 #[derive(Default)]
 struct RelationWork {
+    #[cfg(test)]
+    nodes_visited: usize,
     exact_checks: usize,
 }
 
@@ -593,8 +606,8 @@ fn relations_indexed(evidence: &[EvidenceItem], work: &mut RelationWork) -> Vec<
     let speech = of(Modality::Speech);
     let visible_text = of(Modality::VisibleText);
     let scenes = of(Modality::Scene);
-    let speech_index = RelationIntervalIndex::new(&speech);
-    let text_index = RelationIntervalIndex::new(&visible_text);
+    let speech_index = RelationIntervalIndex::from_timeline(speech);
+    let text_index = RelationIntervalIndex::from_timeline(visible_text);
 
     let mut relations = BTreeSet::new();
     let mut relate = |kind, subjects: &[&EvidenceItem], index: &RelationIntervalIndex<'_>| {
@@ -612,7 +625,7 @@ fn relations_indexed(evidence: &[EvidenceItem], work: &mut RelationWork) -> Vec<
     relate(RelationKind::SceneVisibleText, &scenes, &text_index);
     relate(
         RelationKind::SpeechVisibleTextCooccurrence,
-        &speech,
+        &speech_index.items,
         &text_index,
     );
     relations.into_iter().collect()
@@ -810,6 +823,7 @@ mod tests {
             };
             evidence.push(synthetic_item(id, modality, start, end));
         }
+        evidence.sort_by(timeline_order);
         assert_eq!(relations(&evidence), pairwise_relations(&evidence));
     }
 
@@ -841,6 +855,52 @@ mod tests {
             "{} exact checks versus 270,000 quadratic pairs",
             work.exact_checks
         );
+    }
+
+    #[test]
+    fn cut_aligned_histories_only_visit_inclusive_points() {
+        for size in [64, 256, 1024] {
+            let mut evidence = Vec::new();
+            for id in 0..size {
+                evidence.push(synthetic_item(id, Modality::VisibleText, 0.0, 1.0));
+                evidence.push(synthetic_item(id + size, Modality::Speech, 1.0, 2.0));
+            }
+            evidence.push(synthetic_item(size * 2, Modality::VisibleText, 1.0, 1.0));
+            evidence.sort_by(timeline_order);
+            let mut work = RelationWork::default();
+            let indexed = relations_indexed(&evidence, &mut work);
+            assert_eq!(indexed, pairwise_relations(&evidence));
+            assert_eq!(indexed.len(), size);
+            // Only the path to the single point and its siblings need visiting.
+            let height = (size + 1).next_power_of_two().ilog2() as usize;
+            assert!(work.nodes_visited <= size * (1 + 2 * height));
+            assert_eq!(
+                work.exact_checks, size,
+                "ranges ending at the cut cannot match"
+            );
+        }
+    }
+
+    #[test]
+    fn adjacent_times_and_signed_zero_preserve_half_open_overlap() {
+        for cut in [0.0_f64, f64::from_bits(1), 0.2, 1.0, 1e15] {
+            let before = cut.next_down().max(-0.0);
+            let after = cut.next_up();
+            let mut evidence = Vec::new();
+            for modality in [Modality::Speech, Modality::VisibleText, Modality::Scene] {
+                for (start, end) in [
+                    (before, before),
+                    (before, cut),
+                    (cut, cut),
+                    (cut, after),
+                    (after, after),
+                ] {
+                    evidence.push(synthetic_item(evidence.len(), modality, start, end));
+                }
+            }
+            evidence.sort_by(timeline_order);
+            assert_eq!(relations(&evidence), pairwise_relations(&evidence));
+        }
     }
 
     #[test]
