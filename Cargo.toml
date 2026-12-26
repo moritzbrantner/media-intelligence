@@ -14,25 +14,25 @@ serde_json = "1.0.150"
 sha2 = "0.11.0"
 # Neutral Foundation contracts, pinned to an exact public revision (owner rule 2026-10-10:
 # exact-rev git dependencies, no crates.io publishes, no path dependencies).
-moenarch-corpus-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-media-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
+moenarch-corpus-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-media-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
 # Canonical scene producer (#27): visual-analysis at an exact public revision. Detection
 # itself is scenedetect-core, reached only through these crates.
-video-analysis-ffmpeg = { package = "moenarch-video-analysis-ffmpeg", git = "https://github.com/moritzbrantner/visual-analysis", rev = "ef820b3c0f0b0c5306274f484c1d26582bd655c4" }
-video-analysis-ingest = { package = "moenarch-video-analysis-ingest", git = "https://github.com/moritzbrantner/visual-analysis", rev = "ef820b3c0f0b0c5306274f484c1d26582bd655c4" }
+video-analysis-ffmpeg = { package = "moenarch-video-analysis-ffmpeg", git = "https://github.com/moritzbrantner/visual-analysis", rev = "6f953b8b8dcab17cde6a85823f9f2d40da1891dc" }
+video-analysis-ingest = { package = "moenarch-video-analysis-ingest", git = "https://github.com/moritzbrantner/visual-analysis", rev = "6f953b8b8dcab17cde6a85823f9f2d40da1891dc" }
 tempfile = "3.23.0"
 # Visible-text producer (#33): visual-analysis OCR backends, the scene-aware OCR sampling
 # path (video-analysis-ingest feature `ocr`) and text tracking, all at the scene producer's
 # revision. Only `media-intelligence-analysis`'s opt-in `visual-analysis-ocr` feature uses them.
-image-analysis-core = { package = "moenarch-image-analysis-core", git = "https://github.com/moritzbrantner/visual-analysis", rev = "ef820b3c0f0b0c5306274f484c1d26582bd655c4" }
-image-analysis-ocr = { package = "moenarch-image-analysis-ocr", git = "https://github.com/moritzbrantner/visual-analysis", rev = "ef820b3c0f0b0c5306274f484c1d26582bd655c4" }
-video-analysis-core = { package = "moenarch-video-analysis-core", git = "https://github.com/moritzbrantner/visual-analysis", rev = "ef820b3c0f0b0c5306274f484c1d26582bd655c4" }
-video-analysis-recognition = { package = "moenarch-video-analysis-recognition", git = "https://github.com/moritzbrantner/visual-analysis", rev = "ef820b3c0f0b0c5306274f484c1d26582bd655c4" }
+image-analysis-core = { package = "moenarch-image-analysis-core", git = "https://github.com/moritzbrantner/visual-analysis", rev = "6f953b8b8dcab17cde6a85823f9f2d40da1891dc" }
+image-analysis-ocr = { package = "moenarch-image-analysis-ocr", git = "https://github.com/moritzbrantner/visual-analysis", rev = "6f953b8b8dcab17cde6a85823f9f2d40da1891dc" }
+video-analysis-core = { package = "moenarch-video-analysis-core", git = "https://github.com/moritzbrantner/visual-analysis", rev = "6f953b8b8dcab17cde6a85823f9f2d40da1891dc" }
+video-analysis-recognition = { package = "moenarch-video-analysis-recognition", git = "https://github.com/moritzbrantner/visual-analysis", rev = "6f953b8b8dcab17cde6a85823f9f2d40da1891dc" }
 num-rational = "0.4.2"
 # Canonical speech producer (#32): audio-analysis transcription at an exact public revision.
 # Only `media-intelligence-analysis`'s opt-in `audio-analysis` feature uses it. ASR,
 # model resolution and decoding stay inside audio-analysis.
-audio-analysis-transcription = { package = "moenarch-audio-analysis-transcription", git = "https://github.com/moritzbrantner/audio-analysis", rev = "285dc30ec5384c8a6468ceae587a2c39a827896f", default-features = false }
+audio-analysis-transcription = { package = "moenarch-audio-analysis-transcription", git = "https://github.com/moritzbrantner/audio-analysis", rev = "69140d135f38707c48b38bf020d855d9ba7db1ef", default-features = false }
 
 # visual-analysis (115c1f0, now 35a5320) declares registry requirements on Foundation crates (its own
 # source-deps file names foundation b7533cd). These patches resolve them to the one
@@ -42,15 +42,15 @@ audio-analysis-transcription = { package = "moenarch-audio-analysis-transcriptio
 # crates; its source-deps file names foundation fb51ab4, an ancestor of d5c0d8f with
 # identical versions of every crate patched here.
 [patch.crates-io]
-moenarch-audio-contracts = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-corpus-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-math-geometry-2d = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-math-signal-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-media-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-model-runtime = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-runtime-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-tensor-data = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-runtime-onnx = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-semantic-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-math-linear = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
-moenarch-vector-analysis-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "d5c0d8ff8989cde41e7754deba78d4f6493d60f6" }
+moenarch-audio-contracts = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-corpus-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-math-geometry-2d = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-math-signal-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-media-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-model-runtime = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-runtime-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-tensor-data = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-runtime-onnx = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-semantic-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-math-linear = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
+moenarch-vector-analysis-core = { git = "https://github.com/moritzbrantner/moenarch-foundation", rev = "6caca4c6597f40989c4a024e0ba84e924200f3da" }
