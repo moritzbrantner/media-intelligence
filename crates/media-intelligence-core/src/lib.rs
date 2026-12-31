@@ -21,7 +21,11 @@
 //!   modality report identical content.
 //! * Repeated OCR frames collapse only through producer-supplied track membership. A
 //!   track spans from its earliest to its latest member observation timestamp; an
-//!   observation that belongs to no track is its own instantaneous item.
+//!   observation that belongs to no track is its own instantaneous item. A track is
+//!   related to every scene or speech segment that it overlaps or that contains one of
+//!   its member observations. Its last observation is read at `end_seconds`, so a track
+//!   is also related to the scene or speech segment that starts exactly there. Speech
+//!   and scene ranges stay half-open.
 //! * Confidence values keep their producer- and modality-specific meaning; there is no
 //!   shared score field.
 //!

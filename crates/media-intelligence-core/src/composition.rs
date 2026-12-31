@@ -486,22 +486,37 @@ fn timeline_order(a: &EvidenceItem, b: &EvidenceItem) -> Ordering {
         .then_with(|| a.id.cmp(&b.id))
 }
 
-/// Half-open overlap; an instantaneous item is the point `t`, which lies in `[a, b)` iff
-/// `a <= t < b`, and two points overlap iff they are equal.
-fn overlaps(a: &EvidenceItem, b: &EvidenceItem) -> bool {
-    let a_point = a.start_seconds == a.end_seconds;
-    let b_point = b.start_seconds == b.end_seconds;
-    match (a_point, b_point) {
-        (true, true) => a.start_seconds == b.start_seconds,
-        (true, false) => b.start_seconds <= a.start_seconds && a.start_seconds < b.end_seconds,
-        (false, true) => a.start_seconds <= b.start_seconds && b.start_seconds < a.end_seconds,
-        (false, false) => a.start_seconds < b.end_seconds && b.start_seconds < a.end_seconds,
+/// Whether `end_seconds` itself belongs to the item.
+///
+/// A point is its own timestamp. A visible-text range is a track, and its end is the
+/// timestamp of its last member observation: the text was read there, so the track is
+/// related to the scene or speech segment that starts exactly there. Every other member
+/// observation lies before the end and is covered by half-open overlap already, so
+/// including the end is the same as relating a track to everything that contains one
+/// of its observations. Speech and scene ranges stay half-open.
+fn includes_end(item: &EvidenceItem) -> bool {
+    item.start_seconds == item.end_seconds || item.modality == Modality::VisibleText
+}
+
+/// Whether `item` starts no later than the last time that belongs to `other`.
+fn starts_within(item: &EvidenceItem, other: &EvidenceItem) -> bool {
+    if includes_end(other) {
+        item.start_seconds <= other.end_seconds
+    } else {
+        item.start_seconds < other.end_seconds
     }
+}
+
+/// Half-open overlap; an instantaneous item is the point `t`, which lies in `[a, b)` iff
+/// `a <= t < b`, and two points overlap iff they are equal. A track also includes its
+/// last timestamp, see [`includes_end`].
+fn overlaps(a: &EvidenceItem, b: &EvidenceItem) -> bool {
+    starts_within(a, b) && starts_within(b, a)
 }
 
 /// An interval index over caller-owned evidence. Each node records the latest
 /// included v1 time in its subtree; disjoint histories are pruned without visiting
-/// every older interval. Point/half-open semantics stay in `overlaps`.
+/// every older interval. Point, track and half-open semantics stay in `overlaps`.
 struct RelationIntervalIndex<'a> {
     items: Vec<&'a EvidenceItem>,
     last_included: Vec<f64>,
@@ -523,10 +538,11 @@ impl<'a> RelationIntervalIndex<'a> {
     fn build(&mut self, node: usize, first: usize, last: usize) -> f64 {
         if last - first == 1 {
             let item = self.items[first];
-            // All validated v1 times are finite f64s. For a half-open range
-            // the predecessor is the last representable time in the range.
-            // A point includes its own timestamp, even at a shared cut.
-            let last_time = if item.start_seconds == item.end_seconds {
+            // All validated v1 times are finite f64s. A point and a track
+            // include their end, even at a shared cut. For a half-open range
+            // the predecessor of the end is the last representable time in
+            // the range.
+            let last_time = if includes_end(item) {
                 item.end_seconds
             } else {
                 item.end_seconds.next_down()
@@ -565,12 +581,8 @@ impl<'a> RelationIntervalIndex<'a> {
         {
             work.nodes_visited += 1;
         }
-        let is_point = subject.start_seconds == subject.end_seconds;
-        let starts_too_late = if is_point {
-            self.items[first].start_seconds > subject.end_seconds
-        } else {
-            self.items[first].start_seconds >= subject.end_seconds
-        };
+        // Items are in start order, so if the first starts too late, all do.
+        let starts_too_late = !starts_within(self.items[first], subject);
         if starts_too_late || self.last_included[node] < subject.start_seconds {
             return;
         }
@@ -862,10 +874,10 @@ mod tests {
         for size in [64, 256, 1024] {
             let mut evidence = Vec::new();
             for id in 0..size {
-                evidence.push(synthetic_item(id, Modality::VisibleText, 0.0, 1.0));
-                evidence.push(synthetic_item(id + size, Modality::Speech, 1.0, 2.0));
+                evidence.push(synthetic_item(id, Modality::Speech, 0.0, 1.0));
+                evidence.push(synthetic_item(id + size, Modality::Scene, 1.0, 2.0));
             }
-            evidence.push(synthetic_item(size * 2, Modality::VisibleText, 1.0, 1.0));
+            evidence.push(synthetic_item(size * 2, Modality::Speech, 1.0, 1.0));
             evidence.sort_by(timeline_order);
             let mut work = RelationWork::default();
             let indexed = relations_indexed(&evidence, &mut work);
@@ -879,6 +891,45 @@ mod tests {
                 "ranges ending at the cut cannot match"
             );
         }
+    }
+
+    #[test]
+    fn tracks_last_seen_at_a_cut_are_found_through_the_index() {
+        for size in [64, 256, 1024] {
+            let mut evidence = Vec::new();
+            for id in 0..size {
+                // Gone before the cut, and last read exactly at the cut.
+                evidence.push(synthetic_item(id, Modality::VisibleText, 0.0, 0.5));
+                evidence.push(synthetic_item(id + size, Modality::VisibleText, 0.0, 1.0));
+            }
+            evidence.push(synthetic_item(size * 2, Modality::Scene, 1.0, 2.0));
+            evidence.sort_by(timeline_order);
+            let mut work = RelationWork::default();
+            let indexed = relations_indexed(&evidence, &mut work);
+            assert_eq!(indexed, pairwise_relations(&evidence));
+            assert_eq!(indexed.len(), size, "one relation per track at the cut");
+            assert_eq!(
+                work.exact_checks, size,
+                "tracks ending before the cut are pruned"
+            );
+        }
+    }
+
+    #[test]
+    fn a_track_includes_its_last_timestamp_and_other_ranges_do_not() {
+        let scene = synthetic_item(0, Modality::Scene, 20.0, 30.0);
+        let moment = synthetic_item(1, Modality::Speech, 20.0, 20.0);
+        let track = synthetic_item(2, Modality::VisibleText, 19.0, 20.0);
+        let speech = synthetic_item(3, Modality::Speech, 19.0, 20.0);
+        let earlier_track = synthetic_item(4, Modality::VisibleText, 18.0, 19.5);
+        assert!(overlaps(&scene, &track) && overlaps(&track, &scene));
+        assert!(overlaps(&moment, &track) && overlaps(&track, &moment));
+        assert!(!overlaps(&scene, &speech) && !overlaps(&speech, &scene));
+        assert!(!overlaps(&moment, &speech) && !overlaps(&speech, &moment));
+        assert!(!overlaps(&scene, &earlier_track) && !overlaps(&earlier_track, &scene));
+        // A range that ends where the track starts still only touches it.
+        let before = synthetic_item(5, Modality::Speech, 17.0, 19.0);
+        assert!(!overlaps(&before, &track) && !overlaps(&track, &before));
     }
 
     #[test]
