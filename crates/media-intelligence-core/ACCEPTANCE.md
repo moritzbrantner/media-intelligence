@@ -20,7 +20,7 @@ acceptance seam, and its bodies are `todo!("implementation pending (#25)")`.
 | File | Proves |
 | --- | --- |
 | `timeline_alignment.rs` | <ul><li>Speech, scenes and OCR share one timeline, in this order: start, end, modality (speech < visible_text < scene), id.</li><li>Time ranges are exact.</li><li>Every item carries the asset id, content hash and its own run's receipt.</li><li>Producer content passes through unchanged.</li><li>Transcript and OCR confidences stay at their exact producer values in modality-specific fields, and no item has a shared `score`/`confidence` field.</li></ul> |
-| `relations.rs` | <ul><li>The exact expected set of scene→speech, scene→visible-text and speech↔visible-text relations.</li><li>Touching intervals and an instant at an interval's end are not related. An instant at an interval's start is related.</li><li>Relations are sorted, unique and reference existing items.</li></ul> |
+| `relations.rs` | <ul><li>The exact expected set of scene→speech, scene→visible-text and speech↔visible-text relations.</li><li>Touching intervals and an instant at an interval's end are not related. An instant at an interval's start is related.</li><li>A track last seen exactly at a cut or at the start of a speech segment is related to the scene or segment that starts there, as its untracked observation would be. A track that ends before the cut is not.</li><li>Relations are sorted, unique and reference existing items.</li></ul> |
 | `ocr_tracks.rs` | <ul><li>4 repeated frames in one producer track become 1 item linked to all 4 observation ids.</li><li>Untracked repeats of the same text stay separate.</li><li>Without producer tracks, the core does no tracking of its own.</li></ul> |
 | `coverage.rs` | <ul><li>not_requested, unprocessed, failed (with receipt and reason), completed_empty and completed_with_findings (with receipts and count) are all distinct.</li><li>A missing modality is never completed.</li><li>`Completed` with no run is rejected.</li></ul> |
 | `revisions.rs` | Two OCR model versions with identical ids and content give 4 items, not 2. Each item keeps its own receipt and its own run's scores, and coverage lists both receipts. |
@@ -33,7 +33,7 @@ Run: `CARGO_BUILD_JOBS=2 cargo test --locked -p media-intelligence-core`.
 
 ## Decisions fixed by these tests (from the spec, resolved by the acceptance agent)
 
-- **Interval semantics.** Items occupy `[start, end)`. An OCR observation is the instant `t`, which overlaps `[a, b)` iff `a <= t < b`. A track spans `[first, last]` of its member timestamps.
+- **Interval semantics.** Items occupy `[start, end)`. An OCR observation is the instant `t`, which overlaps `[a, b)` iff `a <= t < b`. A track spans `[first, last]` of its member timestamps and is related to every scene or speech segment that it overlaps or that contains one of its member observations, the one at `last` included (#95).
 - **Producer-local ids are run-scoped.** Runs of one modality are never merged.
 - **YouTube Corpus batches.**
   - The batch has no speech, so speech is `unprocessed`.
